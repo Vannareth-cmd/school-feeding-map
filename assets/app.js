@@ -414,37 +414,19 @@
       return { m: nat.m, f: nat.f, planned: nat.planned, src: "national", n: SCHOOLS.filter(s => s.history[i] !== ".").length };
     });
   }
-  // the table rows link to the timeline: click a year to map it
-  function bindBenefTable() {
-    const tb = $("#bf-table tbody");
-    const go = tr => { if (tr && tr.dataset.i) { stopPlay(); setYear(+tr.dataset.i); } };
-    tb.addEventListener("click", e => go(e.target.closest("tr")));
-    tb.addEventListener("keydown", e => { if (e.key === "Enter") go(e.target.closest("tr")); });
-  }
-
+  // score card in the side panel: students reached and girls' share for the selected year
   function renderBenef() {
-    const sec = $("#benef");
-    if (!NAT && !HAS_STU.some(Boolean)) { sec.hidden = true; $("#s-bene-card").hidden = true; return; }
-    sec.hidden = false; $("#s-bene-card").hidden = false;
-    const ser = studentSeries();
-    const national = S.year >= 0 ? !!(ser[S.year] && ser[S.year].src === "national") : ser.some(v => v && v.src === "national");
-    $("#bf-scope").textContent = national ? t("scopeNational") : t("scopeSchools");
-    $("#bf-note").hidden = !(national && filtersActive());
-    const v = S.year >= 0 ? ser[S.year] : null, tot = v ? v.m + v.f : 0;
-    // score card in the side panel, beside the school counts
-    $("#s-bene").textContent = v ? num(tot) : "–";
-    $("#s-gshare").textContent = v && tot ? pct(v.f / tot * 100) : "–";
-    $("#s-gbar").style.width = v && tot ? (v.f / tot * 100) + "%" : "0";
-    const note = S.year < 0 ? t("pickYear") : !v ? t("noData", YEARS[S.year]) : national && filtersActive() ? t("natShort") : "";
-    $("#s-bene-note").textContent = note; $("#s-bene-note").hidden = !note;
-    const tb = $("#bf-table tbody");
-    tb.innerHTML = ser.map((v, i) => {
-      if (!v) return "";
-      const tt = v.m + v.f, sh = tt ? v.f / tt * 100 : 0;
-      return `<tr data-i="${i}" tabindex="0"${i === S.year ? ' class="sel"' : ""}><td>${YEARS[i]}${v.planned ? ` <span class="plan-tag">${t("planned")}</span>` : ""}</td><td>${num(v.m)}</td><td>${num(v.f)}</td><td>${num(tt)}</td><td class="sh"><span>${tt ? pct(sh) : "–"}</span><span class="gbar" aria-hidden="true"><i style="width:${sh}%"></i></span></td></tr>`;
-    }).join("");
-    const box = $("#bf-scroll"), sel = tb.querySelector("tr.sel");
-    if (sel && (sel.offsetTop < box.scrollTop + 30 || sel.offsetTop > box.scrollTop + box.clientHeight - 30)) box.scrollTop = sel.offsetTop - box.clientHeight / 2;
+    const card = $("#s-bene-card");
+    card.hidden = !NAT && !HAS_STU.some(Boolean);
+    if (!card.hidden) {
+      const ser = studentSeries(), v = S.year >= 0 ? ser[S.year] : null, tot = v ? v.m + v.f : 0;
+      const national = !!(v && v.src === "national");
+      $("#s-bene").textContent = v ? num(tot) : "–";
+      $("#s-gshare").textContent = v && tot ? pct(v.f / tot * 100) : "–";
+      $("#s-gbar").style.width = v && tot ? (v.f / tot * 100) + "%" : "0";
+      const note = S.year < 0 ? t("pickYear") : !v ? t("noData", YEARS[S.year]) : national && filtersActive() ? t("natShort") : "";
+      $("#s-bene-note").textContent = note; $("#s-bene-note").hidden = !note;
+    }
     const sn = $("#src-note");
     sn.textContent = SRC === "sheet" ? t("srcSheet") : SRC === "fallback" ? t("srcFallback") : "";
     sn.classList.toggle("warn", SRC === "fallback");
@@ -501,7 +483,6 @@
     $("#pd-cancel").addEventListener("click", () => $("#print-dlg").close());
     $("#print-form").addEventListener("submit", () => { setTimeout(doPrint, 50); });
     window.addEventListener("resize", () => map.invalidateSize());
-    bindBenefTable();
   }
 
   // ---------- load ----------
