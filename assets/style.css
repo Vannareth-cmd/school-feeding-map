@@ -215,7 +215,7 @@ body.print-prep.portrait .print-foot { grid-row: 4; }
   .foot { padding: 16px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* students reached (beneficiaries) */
 :root { --boy: #4B4FA8; --girl: #E0708C; }
@@ -240,7 +240,7 @@ body.print-prep.portrait .print-foot { grid-row: 4; }
 .sw.hatch { background: repeating-linear-gradient(45deg, #6E7570 0 2px, #D5DAD6 2px 4px); }
 .sw.parity { height: 0; border-top: 2px dashed #6E7570; border-radius: 0; width: 16px; vertical-align: 3px; }
 .plan-tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 0 7px; border-radius: 9px; background: var(--page); border: 1px dashed #8A968F; color: var(--muted); vertical-align: 1px; }
-.bf-charts { position: relative; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
+.bf-charts { position: relative; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: calc(var(--gap) * 1.5); }
 .bf-fig { margin: 0; min-width: 0; }
 .bf-fig figcaption { font-size: 14px; font-weight: 600; }
 .bf-legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; margin: 2px 0 4px; }
@@ -271,3 +271,11 @@ body.print-prep.portrait .print-foot { grid-row: 4; }
 @media (max-width: 1180px) { .bf-grid { grid-template-columns: 1fr; } .bf-cards { grid-template-columns: repeat(5, auto); } .bf-card.big { grid-column: auto; } }
 @media (max-width: 860px) { .bf-charts { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .benef { margin: 0 16px var(--gap); } .bf-cards { grid-template-columns: 1fr 1fr; } .bf-card.big { grid-column: 1 / -1; } }
+.bf-legend .ico { width: 10px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.bf-legend b { font-weight: 600; }
+.bf-svg.yard { max-width: 460px; height: auto; margin-top: 6px; }
+.bf-svg .fig.new { animation: pop .35s ease-out both; transform-box: fill-box; }
+@keyframes pop { from { opacity: 0; } to { opacity: 1; } }
+.bf-svg .selrow { fill: var(--page); }
+.bf-svg .ax.hd { font-size: 12px; fill: var(--ink); font-weight: 600; }
+.bf-svg .ax.yr { font-size: 10.5px; }

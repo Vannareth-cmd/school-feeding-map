@@ -1,14 +1,16 @@
 // Where the dashboard reads its data from.
 //
-// Paste the "Publish to web" CSV links of your Google Sheet between the quotes
-// (see README, "Update the data with Google Sheets"). Each link looks like
-//   https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?gid=0&single=true&output=csv
+// The Google Sheet "WFP_VAM_SF_school list 1999-2028_sharing", with two tabs:
+//   School_list  - one row per school per school year
+//   Beneficiary  - one row per school year: Year, Total Beneficiary, ... Male, ... Female
+// The sheet must be shared as "Anyone with the link: Viewer" (see README).
+// If you move the data to another sheet or tab, change the IDs below.
+//   sheetId: the long code in the sheet's address, between /d/ and /edit
+//   ...Gid:  the number after "gid=" in the address when that tab is open
 //
-// Leave a link empty ("") to use the copy saved in this repository instead:
-//   schools       -> data/schools.json
-//   beneficiaries -> data/beneficiaries.csv
-// If the Google Sheet cannot be read, the page also falls back to these copies.
+// If the sheet cannot be read, the page uses the copies saved in data/.
 window.SFP_CONFIG = {
-  schoolsCsv: "",
-  beneficiariesCsv: ""
+  sheetId: "19HL4vfNhFz9qHgOlHKBGL_95O-wqUNAM0q0jh-dPNK0",
+  schoolsGid: "287043828",
+  beneficiariesGid: "757955683"
 };

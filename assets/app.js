@@ -10,9 +10,15 @@
   let baseLoad, map, layerSchools, layerProv, baseLayers, markers = new Map(), playTimer = null, lastFitKey = "";
 
   // ---------- i18n ----------
-  const t = (k, ...a) => {
-    let s = (I18N[S.lang] && I18N[S.lang][k]) || I18N.en[k] || k;
+  const t = (k_, ...a) => {
+    let s = (I18N[S.lang] && I18N[S.lang][k_]) || I18N.en[k_] || k_;
     a.forEach(v => { s = s.replace("%s", v); });
+    if (YEARS.length && s.includes("{")) {
+      // Khmer digits in Khmer text, except the page title, which keeps 1999-2028 as written
+      const k = v => S.lang === "km" && k_ !== "title" ? v.replace(/[0-9]/g, d => KHNUM[d]) : v;
+      s = s.replace(/\{from\}/g, k(YEARS[0].slice(0, 4))).replace(/\{to\}/g, k(YEARS[YEARS.length - 1].slice(5)))
+        .replace(/\{firstSY\}/g, k(YEARS[0])).replace(/\{lastSY\}/g, k(YEARS[YEARS.length - 1]));
+    }
     return s;
   };
   const num = n => {
@@ -24,6 +30,7 @@
   function applyI18n() {
     document.documentElement.lang = S.lang === "km" ? "km" : "en";
     $$("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+    document.title = t("title");
     $$("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
     $$(".lang button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === S.lang)));
     $("#tl-play").textContent = playTimer ? t("pause") : t("play");
@@ -416,10 +423,6 @@
     return `<text x="${xx}" y="${y}" text-anchor="${a}" class="${cls}">${txt}</text>`;
   };
   const yLabel = y => y.slice(0, 4) + "-" + y.slice(7, 9);
-  const topBar = (x, y, w, h, r) => {   // rectangle with rounded top corners, anchored to the baseline
-    r = Math.min(r, w / 2, h);
-    return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
-  };
   function niceStep(v) {   // a round tick step: 1, 2 or 5 x 10^n
     const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, v)))), k = v / p;
     return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * p;
@@ -447,66 +450,90 @@
       h.addEventListener("click", () => { tip.hidden = true; stopPlay(); setYear(i); });
     });
   }
-  function xAxis(sx, H, B, sel, W) {   // a few year labels, never overlapping the selected one
-    const placed = sel >= 0 ? [sel] : [], step = Math.max(1, Math.ceil(36 / Math.abs(sx(1) - sx(0))));
-    const cands = YEARS.map((_, i) => i).filter(i => i % step === 0 || i === YEARS.length - 1);
-    cands.forEach(i => {
-      if (placed.some(j => Math.abs(sx(i) - sx(j)) < (j === sel ? 50 : 36))) return;
-      placed.push(i);
-    });
-    return placed.map(i => edgeText(sx(i), H - B + 15, W, "ax" + (i === sel ? " sel" : ""), kmDigits(i === sel ? yLabel(YEARS[i]) : YEARS[i].slice(0, 4)))).join("");
-  }
   const HATCH = `<defs>${[["boy", BOY], ["girl", GIRL]].map(([k, c]) => `<pattern id="hatch-${k}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${c}" opacity=".35"/><rect width="2.4" height="6" fill="${c}"/></pattern>`).join("")}</defs>`;
 
-  function drawBars(ser) {
-    const svg = $("#bf-bars"), W = Math.max(320, svg.clientWidth || 640), H = 230, L = 50, R = 8, T = 18, B = 24;
-    const n = YEARS.length, slot = (W - L - R) / n, bw = Math.max(4, Math.min(26, slot * 0.7));
-    const top = Math.max(1, ...ser.map(v => v ? v.m + v.f : 0)), step = niceStep(top / 4), max = Math.ceil(top / step) * step;
-    const sy = v => T + (H - T - B) * (1 - v / max), sx = i => L + slot * (i + 0.5), sel = S.year;
-    let g = HATCH;
-    for (let v = 0; v <= max + 1e-9; v += step) {
-      const y = sy(v), k = v;
-      g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" class="${k ? "grid" : "base"}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" class="ax">${shortNum(v)}</text>`;
+  // Schoolyard pictogram: one child figure = UNIT students, boys on the left, girls on the right.
+  // The scale is fixed across years, so pressing Play makes the yard fill and empty over time.
+  const FIG = { w: 16, h: 26, gx: 4, gy: 5, cols: 10 };
+  const boyFig = c => `<circle cx="8" cy="4.6" r="4.1" fill="${c}"/><path d="M2.2 22V13.2Q2.2 9.6 5.8 9.6H10.2Q13.8 9.6 13.8 13.2V22Z" fill="${c}"/><rect x="3.6" y="21" width="3.6" height="5" rx="1.2" fill="${c}"/><rect x="8.8" y="21" width="3.6" height="5" rx="1.2" fill="${c}"/>`;
+  const girlFig = c => `<circle cx="8" cy="4.6" r="4.1" fill="${c}"/><circle cx="2.6" cy="3.4" r="1.9" fill="${c}"/><circle cx="13.4" cy="3.4" r="1.9" fill="${c}"/><path d="M5.6 9.6H10.4L15.2 21.6H0.8Z" fill="${c}"/><rect x="4.4" y="21" width="2.8" height="5" rx="1.1" fill="${c}"/><rect x="8.8" y="21" width="2.8" height="5" rx="1.1" fill="${c}"/>`;
+  let UNIT = 10000, yardPrev = { y: null, m: 0, f: 0 };
+  function figUnit(ser) {   // a round number of students per figure, so the biggest side fits in ~150 figures
+    const top = Math.max(1, ...ser.map(v => v ? Math.max(v.m, v.f) : 0));
+    return niceStep(top / 150);
+  }
+  function yardBlock(n, figFn, color, x0, prevN, planned, peakN) {
+    let g = "";
+    // pale figures: the empty places left since the peak year
+    for (let k = Math.ceil(n); k < peakN; k++) {
+      const x = x0 + (k % FIG.cols) * (FIG.w + FIG.gx), y = Math.floor(k / FIG.cols) * (FIG.h + FIG.gy);
+      g += `<g class="ghost" transform="translate(${x},${y})">${figFn("#E4E9E5")}</g>`;
     }
-    ser.forEach((v, i) => {
-      if (!v) return;
-      const x = sx(i) - bw / 2, yb = sy(v.m), yt = sy(v.m + v.f), dim = sel >= 0 && i !== sel ? " dim" : "";
-      const fb = v.planned ? "url(#hatch-boy)" : BOY, fg = v.planned ? "url(#hatch-girl)" : GIRL;
-      const base = sy(0), hb = base - yb, hg = Math.max(0, yb - yt - 2);
-      g += `<g class="bar${dim}" data-i="${i}">`;
-      if (hg > 0.5) { g += `<rect x="${x}" y="${yb}" width="${bw}" height="${hb}" fill="${fb}"/><path d="${topBar(x, yt, bw, hg, 4)}" fill="${fg}"/>`; }
-      else g += `<path d="${topBar(x, yb, bw, hb, 4)}" fill="${fb}"/>`;
-      g += `</g>`;
-      if (i === sel) g += edgeText(sx(i), yt - 6, W, "val", shortNum(v.m + v.f));
-    });
-    g += xAxis(sx, H, B, sel, W);
-    ser.forEach((v, i) => { if (v) g += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}"/>`; });
-    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+    const whole = Math.floor(n), part = n - whole, total = Math.ceil(n);
+    for (let k = 0; k < total; k++) {
+      const col = k % FIG.cols, row = Math.floor(k / FIG.cols);
+      const x = x0 + col * (FIG.w + FIG.gx), y = row * (FIG.h + FIG.gy);
+      const isNew = k >= prevN ? " new" : "", delay = isNew ? ` style="animation-delay:${Math.min(600, (k - prevN) * 8)}ms"` : "";
+      const fill = planned ? "none" : color, stroke = planned ? ` stroke="${color}" stroke-width="1.2"` : "";
+      const body = figFn(fill).replace(/fill="none"/g, `fill="none"${stroke}`);
+      if (k === whole && part > 0) {
+        // last, partial figure: show only the part it stands for, plus a faint outline of the whole
+        g += `<g class="fig${isNew}"${delay} transform="translate(${x},${y})"><g opacity=".18">${figFn(color)}</g><svg width="${(FIG.w * part).toFixed(1)}" height="${FIG.h}" overflow="hidden">${body}</svg></g>`;
+      } else g += `<g class="fig${isNew}"${delay} transform="translate(${x},${y})">${body}</g>`;
+    }
+    return g;
+  }
+  function drawYard(ser) {
+    const svg = $("#bf-yard"), sel = S.year;
+    UNIT = figUnit(ser);
+    const maxSide = Math.max(1, ...ser.map(v => v ? Math.max(v.m, v.f) : 0));
+    const rows = Math.ceil(Math.ceil(maxSide / UNIT) / FIG.cols);
+    const blockW = FIG.cols * (FIG.w + FIG.gx) - FIG.gx, gap = 34, W = blockW * 2 + gap, H = rows * (FIG.h + FIG.gy) + 2;
+    $("#bf-unit").textContent = t("eachFigure", num(UNIT));
+    const v = sel >= 0 ? ser[sel] : null;
+    if (!v) { svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="ax">${esc(sel < 0 ? t("pickYear") : t("noData", YEARS[sel]))}</text>`; yardPrev = { y: null, m: 0, f: 0 }; return; }
+    const nm = v.m / UNIT, nf = v.f / UNIT;
+    const same = yardPrev.y === sel;
+    const pm = same ? Math.ceil(nm) : Math.min(Math.ceil(nm), Math.ceil(yardPrev.m)), pf = same ? Math.ceil(nf) : Math.min(Math.ceil(nf), Math.ceil(yardPrev.f));
+    const pk = ser.reduce((b, x, i) => x && (b < 0 || x.m + x.f > ser[b].m + ser[b].f) ? i : b, -1);
+    $("#bf-peak").textContent = t("peakNote", kmDigits(YEARS[pk]));
+    let g = yardBlock(nm, boyFig, BOY, 0, yardPrev.y === null ? 0 : pm, v.planned, Math.ceil(ser[pk].m / UNIT))
+      + yardBlock(nf, girlFig, GIRL, blockW + gap, yardPrev.y === null ? 0 : pf, v.planned, Math.ceil(ser[pk].f / UNIT));
+    g += `<line x1="${blockW + gap / 2}" x2="${blockW + gap / 2}" y1="0" y2="${H}" class="grid"/>`;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("aria-label", `${YEARS[sel]}: ${t("boys")} ${num(v.m)}, ${t("girls")} ${num(v.f)}`);
     svg.innerHTML = g;
-    bindHits(svg, ser);
+    $("#yard-boys").textContent = num(v.m); $("#yard-girls").textContent = num(v.f);
+    yardPrev = { y: sel, m: nm, f: nf };
   }
 
-  function drawShare(ser) {
-    const svg = $("#bf-share"), W = Math.max(260, svg.clientWidth || 360), H = 230, L = 40, R = 30, T = 18, B = 24;
-    const n = YEARS.length, slot = (W - L - R) / n;
-    const vals = ser.map(v => v && v.m + v.f ? v.f / (v.m + v.f) * 100 : null);
-    const ok = vals.filter(v => v != null);
-    const lo = Math.floor(Math.min(45, ...ok) / 10) * 10, hi = Math.ceil(Math.max(55, ...ok) / 10) * 10;
-    const sy = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), sx = i => L + slot * (i + 0.5), sel = S.year;
-    let g = "";
-    for (let v = lo; v <= hi; v += 10) g += `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}" class="grid"/><text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end" class="ax">${kmDigits(v + "%")}</text>`;
-    g += `<line x1="${L}" x2="${W - R}" y1="${sy(50)}" y2="${sy(50)}" class="parity"/><text x="${W - R + 3}" y="${sy(50) + 4}" class="ax">${kmDigits("50%")}</text>`;
-    let d = "", pen = false;
-    vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + sx(i).toFixed(1) + "," + sy(v).toFixed(1); pen = true; });
-    g += `<path d="${d}" class="line" stroke="${GIRL}"/>`;
-    vals.forEach((v, i) => {
-      if (v == null) return;
-      const r = i === sel ? 5.5 : 3.5, planned = ser[i].planned;
-      g += `<circle data-i="${i}" class="pt${sel >= 0 && i !== sel ? " dim" : ""}" cx="${sx(i)}" cy="${sy(v)}" r="${r}" fill="${planned ? "#fff" : GIRL}" stroke="${planned ? GIRL : "#fff"}" stroke-width="2"/>`;
-      if (i === sel) g += edgeText(sx(i), sy(v) - 10, W - R, "val", pct(v));
+  // Butterfly chart: one row per school year (same order as the timeline), boys to the left, girls to the right.
+  function drawButterfly(ser) {
+    const svg = $("#bf-fly"), W = Math.max(300, svg.clientWidth || 420), rowH = 15, T = 22, B = 22, mid = 70;
+    const n = YEARS.length, H = T + n * rowH + B, sel = S.year;
+    const top = Math.max(1, ...ser.map(v => v ? Math.max(v.m, v.f) : 0)), step = niceStep(top / 2), max = Math.ceil(top / step) * step;
+    const half = (W - mid) / 2 - 18, cx = W / 2, sx = v => v / max * half;
+    let g = HATCH;
+    g += `<text x="${cx - mid / 2 - 4}" y="12" text-anchor="end" class="ax hd">◀ ${esc(t("boys"))}</text><text x="${cx + mid / 2 + 4}" y="12" class="ax hd">${esc(t("girls"))} ▶</text>`;
+    for (let v = 0; v <= max + 1e-9; v += step) {
+      [cx - mid / 2 - sx(v), cx + mid / 2 + sx(v)].forEach(x => { g += `<line x1="${x}" x2="${x}" y1="${T - 2}" y2="${H - B + 2}" class="${v ? "grid" : "base"}"/>`; });
+      if (v) { g += `<text x="${cx - mid / 2 - sx(v)}" y="${H - 6}" text-anchor="middle" class="ax">${shortNum(v)}</text><text x="${cx + mid / 2 + sx(v)}" y="${H - 6}" text-anchor="middle" class="ax">${shortNum(v)}</text>`; }
+    }
+    ser.forEach((v, i) => {
+      const y = T + i * rowH, bh = rowH - 4, dim = sel >= 0 && i !== sel ? " dim" : "";
+      if (i === sel) g += `<rect x="0" y="${y - 1}" width="${W}" height="${rowH}" class="selrow"/>`;
+      g += `<text x="${cx}" y="${y + bh - 1}" text-anchor="middle" class="ax yr${i === sel ? " sel" : ""}">${kmDigits(yLabel(YEARS[i]))}</text>`;
+      if (!v) return;
+      const wb = sx(v.m), wg = sx(v.f), r = Math.min(3, bh / 2);
+      const fb = v.planned ? "url(#hatch-boy)" : BOY, fg = v.planned ? "url(#hatch-girl)" : GIRL;
+      g += `<g class="bar${dim}" data-i="${i}"><path d="M${cx - mid / 2},${y}H${cx - mid / 2 - wb + r}Q${cx - mid / 2 - wb},${y} ${cx - mid / 2 - wb},${y + r}V${y + bh - r}Q${cx - mid / 2 - wb},${y + bh} ${cx - mid / 2 - wb + r},${y + bh}H${cx - mid / 2}Z" fill="${fb}"/>`;
+      g += `<path d="M${cx + mid / 2},${y}H${cx + mid / 2 + wg - r}Q${cx + mid / 2 + wg},${y} ${cx + mid / 2 + wg},${y + r}V${y + bh - r}Q${cx + mid / 2 + wg},${y + bh} ${cx + mid / 2 + wg - r},${y + bh}H${cx + mid / 2}Z" fill="${fg}"/></g>`;
+      if (i === sel) {
+        g += edgeText(cx - mid / 2 - wb - 4, y + bh - 1, W, "val", shortNum(v.m)).replace('text-anchor="middle"', 'text-anchor="end"');
+        g += `<text x="${Math.min(W - 2, cx + mid / 2 + wg + 4)}" y="${y + bh - 1}" text-anchor="${cx + mid / 2 + wg + 40 > W ? "end" : "start"}" class="val">${shortNum(v.f)}</text>`;
+      }
     });
-    g += xAxis(sx, H, B, sel, W);
-    vals.forEach((v, i) => { if (v != null) g += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}"/>`; });
+    ser.forEach((v, i) => { if (v) g += `<rect class="hit" data-i="${i}" x="0" y="${T + i * rowH - 1}" width="${W}" height="${rowH}"/>`; });
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
     svg.innerHTML = g;
     bindHits(svg, ser);
@@ -531,7 +558,7 @@
     $("#bf-girls").textContent = v ? num(v.f) : "–";
     $("#bf-sharev").textContent = v && tot ? pct(v.f / tot * 100) : "–";
     $("#bf-avg").textContent = v && v.n ? num(Math.round(tot / v.n)) : "–";
-    drawBars(ser); drawShare(ser);
+    drawYard(ser); drawButterfly(ser);
     $("#bf-table tbody").innerHTML = ser.map((v, i) => v ? `<tr${i === S.year ? ' class="sel"' : ""}><td>${YEARS[i]}${v.planned ? ` <span class="plan-tag">${t("planned")}</span>` : ""}</td><td>${num(v.m)}</td><td>${num(v.f)}</td><td>${num(v.m + v.f)}</td><td>${v.m + v.f ? pct(v.f / (v.m + v.f) * 100) : "–"}</td></tr>` : "").join("");
     const sn = $("#src-note");
     sn.textContent = SRC === "sheet" ? t("srcSheet") : SRC === "fallback" ? t("srcFallback") : "";
@@ -596,11 +623,13 @@
   // School list: the published Google Sheet named in config.js, else (or if it fails) data/schools.json.
   // Student numbers: the "beneficiaries" sheet, else data/beneficiaries.csv. The page works without them.
   const CFG = window.SFP_CONFIG || {};
+  const sheetCsv = gid => CFG.sheetId && gid ? `https://docs.google.com/spreadsheets/d/${CFG.sheetId}/gviz/tq?tqx=out:csv&gid=${gid}` : "";
+  const SCHOOLS_URL = CFG.schoolsCsv || sheetCsv(CFG.schoolsGid), BENEF_URL = CFG.beneficiariesCsv || sheetCsv(CFG.beneficiariesGid);
   const getText = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
   function loadSchools() {
-    const saved = from => fetch("data/schools.json?v=202612031900").then(r => r.json()).then(d => Object.assign(SFPData.schoolsFromJson(d), { from }));
-    if (!CFG.schoolsCsv) return saved("saved");
-    return getText(CFG.schoolsCsv)
+    const saved = from => fetch("data/schools.json?v=" + Math.floor(Date.now() / 864e5)).then(r => r.json()).then(d => Object.assign(SFPData.schoolsFromJson(d), { from }));
+    if (!SCHOOLS_URL) return saved("saved");
+    return getText(SCHOOLS_URL)
       .then(txt => {
         const d = SFPData.schoolsFromCsv(txt);
         if (!d.schools.length) throw new Error("no schools found");
@@ -611,8 +640,8 @@
   }
   function loadBenef() {
     const saved = () => getText("data/beneficiaries.csv").then(SFPData.benefFromCsv);
-    const p = CFG.beneficiariesCsv
-      ? getText(CFG.beneficiariesCsv).then(SFPData.benefFromCsv).catch(err => { console.warn("Google Sheet (beneficiaries) could not be used:", err.message); return saved(); })
+    const p = BENEF_URL
+      ? getText(BENEF_URL).then(SFPData.benefFromCsv).catch(err => { console.warn("Google Sheet (beneficiaries) could not be used:", err.message); return saved(); })
       : saved();
     return p.catch(() => null);
   }

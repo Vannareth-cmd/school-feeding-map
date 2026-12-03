@@ -29,7 +29,8 @@
   function columns(header, aliases, required) {
     const k = header.map(key), out = {};
     for (const [name, list] of Object.entries(aliases)) {
-      const i = k.findIndex(h => list.includes(h));
+      let i = -1;
+      for (const a of list) { i = k.indexOf(a); if (i >= 0) break; }
       if (i >= 0) out[name] = i;
     }
     const missing = required.filter(n => !(n in out));

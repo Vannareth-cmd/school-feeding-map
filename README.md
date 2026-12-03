@@ -7,7 +7,7 @@ An interactive map of the schools in Cambodia's School Feeding Programme (WFP an
 - click a school to see its details and its programme history;
 - browse, sort and **download the school list** as CSV;
 - **print the map** on A4 or A3 (landscape or portrait), with title, legend, north arrow, scale bar and locator map, or save it as a PDF;
-- see **how many students were reached**, boys and girls, in every school year, and the girls' share;
+- see **how many students were reached**: a schoolyard of boy and girl figures for the chosen year, and a boys-and-girls chart for every year;
 - switch the interface between **English and Khmer** (ខ្មែរ).
 
 Live site, once published: https://vannareth-cmd.github.io/school-feeding-map/
@@ -27,55 +27,42 @@ If you use a different repository name, the link changes to `https://vannareth-c
 ## Sharing a filtered view
 The web address remembers the filters. For example, `.../#y=2015-2016&prov=Siemreap` opens Siem Reap in 2015-2016, and `&lang=km` opens it in Khmer. Copy the address from the browser to share exactly what you see.
 
-## Update the data with Google Sheets (no Python needed)
+## Updating the data: edit the Google Sheet, nothing else
 
-The page can read the school list and the student numbers straight from a Google Sheet. After this one-time setup, add or edit rows in the sheet and the dashboard shows the change within about 5 minutes.
+The dashboard reads the Google Sheet **WFP_VAM_SF_school list 1999-2028_sharing** every time someone opens it:
+- tab **School_list**: one row per school per school year (the original WFP VAM columns);
+- tab **Beneficiary**: one row per school year (`Year, Total Beneficiary, Total Beneficiary - Male, Total Beneficiary - Female`).
 
-### One-time setup (about 10 minutes)
-1. Open [Google Sheets](https://sheets.google.com) and create a blank spreadsheet, for example *School feeding data*.
-2. **File > Import > Upload** and choose `sheet-template/schools.csv` from this repository (download it first with the **Download raw file** button).
-   Set *Import location* to **Replace current sheet**, and **untick "Convert text to numbers, dates, and formulas"** so EMIS codes keep their leading zero and school years are not turned into dates. Rename the tab to `schools`.
-3. **File > Import > Upload** again with `sheet-template/beneficiaries.csv`, and set *Import location* to **Insert new sheet(s)**. Rename the tab to `beneficiaries`.
-4. **File > Share > Publish to web.** Under *Link*, choose the `schools` tab and **Comma-separated values (.csv)**, click **Publish**, and copy the link. Do the same for the `beneficiaries` tab. Under *Published content and settings*, keep **Automatically republish when changes are made** ticked.
-5. In this repository, open `config.js`, click the pencil icon, paste the two links between the quotes, and click **Commit changes**:
-   ```js
-   window.SFP_CONFIG = {
-     schoolsCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?gid=0&single=true&output=csv",
-     beneficiariesCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?gid=123456&single=true&output=csv"
-   };
-   ```
-The footer of the site then says *"The school list is read live from the Google Sheet."*
+### One-time setting
+In the sheet, click **Share**, and under *General access* choose **Anyone with the link**, role **Viewer**. That is all; there is nothing to publish and no Python to run. (Anyone with the link can then read the sheet, so keep private information out of it.)
 
-**Publishing makes the sheet readable by anyone with the link** (not editable). Keep private information, such as staff phone numbers, in a different spreadsheet.
+### Every year
+1. In **School_list**, add one row for every school in the new school year, with the same columns (`SY` like `2028-2029`, `School Under` WFP or MoEYS, `School UID`, names, `Lat`, `Long`, ...). Copying last year's rows and changing `SY` is the quickest way.
+2. In **Beneficiary**, add one row for the new year with the totals for boys and girls.
+3. Open the dashboard. The new year appears on the timeline, the map, the schoolyard and the boys-and-girls chart within a few minutes (Google refreshes its copy of the sheet every few minutes). Titles such as "1999-2028" update by themselves.
 
-### Adding or changing schools
-- The `schools` tab has **one row per school per school year**, with the same columns as the original Excel list. To add a school in a new year, add a row; to add a new school year, add one row for every school in it.
-- Useful protection in Google Sheets: format the *School code (EMIS)* and *SY* columns as **Format > Number > Plain text**, and use **Data > Data validation** for *School Under* (WFP / MoEYS), *Lat* (10 to 15) and *Long* (102 to 108).
-- The page cleans the data itself, as the Python scripts did: a school listed twice in the same year is counted once, a broken coordinate is replaced by the average of the other schools in its commune (shown with ≈), the EMIS leading zero is restored, and rows with an unreadable school year or implementer are skipped. Open the browser console (F12) to see how many rows were read, fixed or skipped.
-- If the Google Sheet cannot be read, the page shows the saved copy in `data/schools.json` and says so in the footer.
+Good habits in the sheet: keep the column names in the first row unchanged, don't merge cells, and format `School code (EMIS)` and `SY` as **Format > Number > Plain text**. Data validation for `School Under` (WFP / MoEYS), `Lat` (10 to 15) and `Long` (102 to 108) prevents most mistakes.
 
-### Student numbers
-- The `beneficiaries` tab has one row per school year: `School year, Male, Female, Status`. Write **Planned** in *Status* for target figures; they are drawn hatched and labelled *Planned*.
-- These are national totals, so they do not change with the province, district or implementer filters (the page says so when a filter is on).
-- **Students per school:** the `schools` tab also has optional `Boys` and `Girls` columns. Fill them for a school year and the dashboard will, for that year, add up the schools shown instead of using the national total: the numbers then follow every filter, and each school's pop-up shows its students.
-- Without a Google Sheet link, the numbers come from `data/beneficiaries.csv`, which you can also edit directly on GitHub.
+### What the page checks for you
+A school listed twice in the same year is counted once; a broken coordinate is replaced by the average of the other schools in its commune (shown with ≈); the EMIS leading zero is restored; rows with an unreadable year or implementer are skipped. Press F12 and open the console to see how many rows were read, fixed or skipped.
 
-### Refreshing the saved copy (optional)
-`data/schools.json` is only the backup now. To refresh it, download the `schools` tab as CSV and run the scripts in `tools/` as before.
+### Backup copy
+If the sheet cannot be read (sharing changed, Google down), the page shows the copies in `data/` and says so in the footer. A GitHub Action (**Actions > Refresh saved data from Google Sheet**) updates those copies from the sheet on the 1st of every month; press **Run workflow** to update them right away after a big change.
+
+### Optional: students per school
+If one day you have students per school, add `Boys` and `Girls` columns to **School_list**. For the years where they are filled, the student numbers follow the province, district and implementer filters, and each school's pop-up shows its students.
 
 ## Files
 | Path | What it is |
 |---|---|
 | `index.html` | The page |
-| `config.js` | Links to the published Google Sheet (empty = use the saved copies) |
+| `config.js` | Which Google Sheet and tabs to read |
 | `assets/data.js` | Reads and cleans the Google Sheet or saved data |
 | `assets/style.css`, `assets/app.js` | Layout and behaviour |
 | `assets/i18n.js` | All interface text in English and Khmer. Edit the Khmer wording here |
-| `data/schools.json` | 2,657 schools, with each school's implementer in every school year |
-| `data/beneficiaries.csv` | Students reached per school year, boys and girls (WFP beneficiary tracking) |
-| `sheet-template/` | The school list and student numbers as CSV, ready to import into Google Sheets |
+| `data/schools.json`, `data/beneficiaries.csv` | Backup copies of the sheet, refreshed monthly by `.github/workflows/refresh-data.yml` |
 | `data/provinces.geojson` | Province boundaries with Khmer names |
-| `tools/` | Scripts to rebuild `schools.json` from the Excel list |
+| `tools/` | `refresh_saved_copy.js` (used by the monthly Action) and the older Python scripts |
 
 ## Data notes
 - Source: WFP Cambodia VAM school feeding school list, 1999-2000 to 2027-2028.
@@ -84,4 +71,4 @@ The footer of the site then says *"The school list is read live from the Google 
 - EMIS codes are shown with 11 digits; the leading zero lost in Excel was restored (e.g. 01090602013).
 - Province boundaries: [geoBoundaries](https://www.geoboundaries.org) (CC BY 4.0). Basemaps: Esri World Light Gray Canvas, © OpenStreetMap contributors; satellite imagery © Esri. No API keys are needed.
 - The list has no donor column yet.
-- Student numbers: WFP Cambodia beneficiary tracking (Master Tier 1). Two values need checking against the source: 2001-2002 (103,985 boys and 900,852 girls, 90% girls while every other year is close to 50%) and 2027-2028 (41% girls). 2026-2027 and 2027-2028 are marked *Planned*; change the *Status* column if they are actual figures.
+- Student numbers: WFP Cambodia beneficiary tracking (sheet tab *Beneficiary*), national totals per school year.
