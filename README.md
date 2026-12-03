@@ -1,4 +1,4 @@
-# School Feeding Map
+# School Feeding Mapping
 
 An interactive map of the schools in Cambodia's School Feeding Programme (WFP and MoEYS), covering school years 1999-2000 up to now. Visitors don't need any GIS skills. They can:
 
