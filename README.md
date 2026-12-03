@@ -1,6 +1,6 @@
 # School Feeding Map
 
-An interactive map of the schools in Cambodia's School Feeding Programme (WFP and MoEYS), covering school years 1999-2000 to 2027-2028. Visitors don't need any GIS skills. They can:
+An interactive map of the schools in Cambodia's School Feeding Programme (WFP and MoEYS), covering school years 1999-2000 up to now. Visitors don't need any GIS skills. They can:
 
 - pick a school year on the timeline, or press **Play** to watch the programme change year by year;
 - filter by implementer (WFP / MoEYS), province and district, or search by school name or EMIS code;
@@ -14,15 +14,15 @@ Live site, once published: https://vannareth-cmd.github.io/school-feeding-map/
 
 ## Publish on GitHub Pages (once, about 5 minutes)
 
-1. Sign in to GitHub as **Vannareth-cmd**.
+1. Sign in to GitHub as **xxxxxxx**.
 2. Click **+ > New repository**. Name it `school-feeding-map`, choose **Public**, and click **Create repository**.
 3. On the new repository page, click **uploading an existing file**.
 4. Unzip the package on your computer. Drag **everything inside the folder** into the upload area: `index.html`, `README.md`, and the folders `assets`, `data` and `tools`. Then click **Commit changes**.
    `index.html` must sit at the top level of the repository, not inside another folder.
 5. Go to **Settings > Pages**. Under *Build and deployment*, set **Source: Deploy from a branch** and **Branch: main / (root)**, then click **Save**.
-6. Wait 1–2 minutes and open https://vannareth-cmd.github.io/school-feeding-map/
+6. Wait 1–2 minutes and open https://xxxxxxx.github.io/school-feeding-map/
 
-If you use a different repository name, the link changes to `https://vannareth-cmd.github.io/<repository-name>/`.
+If you use a different repository name, the link changes to `https://xxxxxxx.github.io/<repository-name>/`.
 
 ## Sharing a filtered view
 The web address remembers the filters. For example, `.../#y=2015-2016&prov=Siemreap` opens Siem Reap in 2015-2016, and `&lang=km` opens it in Khmer. Copy the address from the browser to share exactly what you see.
