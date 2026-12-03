@@ -419,12 +419,16 @@
     const card = $("#s-bene-card");
     card.hidden = !NAT && !HAS_STU.some(Boolean);
     if (!card.hidden) {
-      const ser = studentSeries(), v = S.year >= 0 ? ser[S.year] : null, tot = v ? v.m + v.f : 0;
+      const ser = studentSeries();
+      // all years: add the years up (a student fed in several years is counted once per year)
+      const v = S.year >= 0 ? ser[S.year] : ser.reduce((a, x) => x ? { m: a.m + x.m, f: a.f + x.f, src: x.src === "national" ? "national" : a.src } : a, { m: 0, f: 0, src: "schools" });
+      const tot = v ? v.m + v.f : 0;
       const national = !!(v && v.src === "national");
+      $("#s-bene-label").textContent = S.year < 0 ? t("studentsAllYears") : t("studentsReached");
       $("#s-bene").textContent = v ? num(tot) : "–";
       $("#s-gshare").textContent = v && tot ? pct(v.f / tot * 100) : "–";
       $("#s-gbar").style.width = v && tot ? (v.f / tot * 100) + "%" : "0";
-      const note = S.year < 0 ? t("pickYear") : !v ? t("noData", YEARS[S.year]) : national && filtersActive() ? t("natShort") : "";
+      const note = [S.year < 0 ? t("allYearsNote") : !v ? t("noData", YEARS[S.year]) : "", v && national && filtersActive() ? t("natShort") : ""].filter(Boolean).join(" ");
       $("#s-bene-note").textContent = note; $("#s-bene-note").hidden = !note;
     }
     const sn = $("#src-note");
