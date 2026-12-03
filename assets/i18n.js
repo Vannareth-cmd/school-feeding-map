@@ -27,7 +27,19 @@ window.I18N = {
     approx: "Approximate location (commune average)", remark: "Remark", history: "Programme history, 1999 to 2028",
     mapTitleDefault: "School feeding schools", allCambodia: "Cambodia", printedOn: "Printed %s", source: "Source: WFP Cambodia VAM school feeding school list. Boundaries: geoBoundaries. Basemap: Esri / OpenStreetMap.",
     schoolsShown: "%s schools", yearsAll: "all school years 1999-2000 to 2027-2028", notIn: "not in programme",
-    showing: "Showing %s of %s"
+    showing: "Showing %s of %s",
+    bfTitle: "Students reached", bfSub: "School feeding beneficiaries, boys and girls, by school year",
+    scopeNational: "National totals", scopeSchools: "Sum of the schools shown",
+    natOnlyNote: "Student numbers are national totals. They do not change with the implementer, province, district or search filters.",
+    studentsL: "students", studentsC: "Students", boys: "Boys", girls: "Girls", girlsShare: "Girls' share",
+    perSchool: "students per school (average)", planned: "Planned", colTotal: "Total",
+    chartBars: "Boys and girls by school year", chartShare: "Girls' share of students",
+    parity: "50% = as many girls as boys", bfHint: "Click a bar to map that year.",
+    pickYear: "Pick a school year to see its numbers.", noData: "No student numbers for %s yet.",
+    showTable: "Show the figures as a table", stuLine: "%s (boys %s, girls %s)",
+    benefSource: "Student numbers: WFP Cambodia beneficiary tracking.",
+    srcSheet: "The school list is read live from the Google Sheet.",
+    srcFallback: "The Google Sheet could not be read, so the saved copy of the school list is shown."
   },
   km: {
     title: "ដំណើរវិវត្តន៍នៃកម្មវិធីផ្តល់អាហារតាមសាលារៀននៅកម្ពុជា ពីឆ្នាំ 1999 ដល់ 2028",
@@ -57,6 +69,18 @@ window.I18N = {
     mapTitleDefault: "សាលារៀនក្នុងកម្មវិធីអាហារដ្ឋានសាលារៀន", allCambodia: "កម្ពុជា", printedOn: "បោះពុម្ពថ្ងៃ %s",
     source: "ប្រភព៖ បញ្ជីសាលារៀនកម្មវិធីអាហារដ្ឋានសាលារៀន WFP កម្ពុជា (VAM)។ ព្រំដែន៖ geoBoundaries។",
     schoolsShown: "សាលារៀន %s", yearsAll: "គ្រប់ឆ្នាំសិក្សា ១៩៩៩-២០០០ ដល់ ២០២៧-២០២៨", notIn: "មិននៅក្នុងកម្មវិធី",
-    showing: "បង្ហាញ %s ក្នុងចំណោម %s"
+    showing: "បង្ហាញ %s ក្នុងចំណោម %s",
+    bfTitle: "សិស្សដែលទទួលបានអាហារ", bfSub: "អ្នកទទួលផលពីកម្មវិធីអាហារដ្ឋានសាលារៀន សិស្សប្រុស និងស្រី តាមឆ្នាំសិក្សា",
+    scopeNational: "តួលេខសរុបទូទាំងប្រទេស", scopeSchools: "សរុបពីសាលារៀនដែលបង្ហាញ",
+    natOnlyNote: "ចំនួនសិស្សជាតួលេខសរុបទូទាំងប្រទេស។ វាមិនប្រែប្រួលតាមតម្រង អ្នកអនុវត្ត ខេត្ត ស្រុក ឬការស្វែងរកទេ។",
+    studentsL: "សិស្ស", studentsC: "សិស្ស", boys: "សិស្សប្រុស", girls: "សិស្សស្រី", girlsShare: "ភាគរយសិស្សស្រី",
+    perSchool: "សិស្សក្នុងមួយសាលា (មធ្យម)", planned: "គម្រោង", colTotal: "សរុប",
+    chartBars: "សិស្សប្រុស និងស្រី តាមឆ្នាំសិក្សា", chartShare: "ភាគរយសិស្សស្រី",
+    parity: "៥០% = សិស្សស្រី និងប្រុសស្មើគ្នា", bfHint: "ចុចលើរបារ ដើម្បីមើលឆ្នាំនោះលើផែនទី។",
+    pickYear: "ជ្រើសរើសឆ្នាំសិក្សា ដើម្បីមើលតួលេខ។", noData: "មិនទាន់មានតួលេខសិស្សសម្រាប់ឆ្នាំ %s ទេ។",
+    showTable: "បង្ហាញតួលេខជាតារាង", stuLine: "%s (ប្រុស %s ស្រី %s)",
+    benefSource: "ចំនួនសិស្ស៖ តារាងតាមដានអ្នកទទួលផល WFP កម្ពុជា។",
+    srcSheet: "បញ្ជីសាលារៀនត្រូវបានអានផ្ទាល់ពី Google Sheet។",
+    srcFallback: "មិនអាចអាន Google Sheet បានទេ ដូច្នេះបង្ហាញច្បាប់ចម្លងដែលបានរក្សាទុក។"
   }
 };

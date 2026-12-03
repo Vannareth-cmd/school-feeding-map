@@ -6,7 +6,7 @@
   const KHNUM = "០១២៣៤៥៦៧៨៩";
 
   const S = { year: -1, impl: "all", prov: "", dist: "", q: "", lang: "en", base: "streets", sortK: "province", sortDir: 1, shown: 50 };
-  let D, SCHOOLS = [], YEARS = [], PROVS = null, provKh = {};
+  let D, SCHOOLS = [], YEARS = [], PROVS = null, provKh = {}, SRC = "saved";
   let baseLoad, map, layerSchools, layerProv, baseLayers, markers = new Map(), playTimer = null, lastFitKey = "";
 
   // ---------- i18n ----------
@@ -257,11 +257,12 @@
         <dt>${t("commune")}</dt><dd>${esc(s.commune)}</dd>
         <dt>${t("district")}</dt><dd>${esc(s.district)}</dd>
         <dt>${t("province")}</dt><dd>${esc(provName(s.province))}</dd>
+        ${S.year >= 0 && s.stu && s.stu[S.year] ? `<dt>${t("studentsC")}</dt><dd>${t("stuLine", num(s.stu[S.year][0] + s.stu[S.year][1]), num(s.stu[S.year][0]), num(s.stu[S.year][1]))}</dd>` : ""}
         <dt>${t("colYears")}</dt><dd>${t("yearsRange", YEARS[yrs[0]], YEARS[yrs[yrs.length - 1]], num(yrs.length))}</dd>
       </dl>
       <div class="note">${t("history")}</div>
-      <div class="strip">${cells}</div>
-      <div class="strip-axis"><span>1999</span><span>2013</span><span>2028</span></div>
+      <div class="strip" style="grid-template-columns:repeat(${YEARS.length},1fr)">${cells}</div>
+      <div class="strip-axis"><span>${YEARS[0].slice(0, 4)}</span><span>${YEARS[Math.floor(YEARS.length / 2)].slice(0, 4)}</span><span>${YEARS[YEARS.length - 1].slice(5)}</span></div>
       ${s.remark ? `<div class="note">${t("remark")}: ${esc(s.remark)}</div>` : ""}
       ${s.approx ? `<div class="note">≈ ${t("approx")}</div>` : ""}
     </div>`;
@@ -295,12 +296,13 @@
   }
   function downloadCsv() {
     const list = current();
-    const head = ["school_year_selected", "status", "school_uid", "emis_code", "name_en", "name_kh", "village", "commune", "district", "province", "first_year", "last_year", "years_in_programme", "lat", "lon", "location_note"];
+    const withStu = S.year >= 0 && HAS_STU[S.year];
+    const head = ["school_year_selected", "status", "school_uid", "emis_code", "name_en", "name_kh", "village", "commune", "district", "province", "first_year", "last_year", "years_in_programme", "lat", "lon", "location_note"].concat(withStu ? ["boys", "girls"] : []);
     const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
     const lines = [head.join(",")].concat(list.map(s => [
       S.year < 0 ? "all" : YEARS[S.year], statusOf(s) === "W" ? "WFP" : statusOf(s) === "M" ? "MoEYS" : "",
       s.uid, s.emis, s.name_en, s.name_kh, s.village, s.commune, s.district, s.province, s.first, s.lastYear, s.nYears,
-      s.lat, s.lon, s.approx ? "approximate (commune average)" : ""].map(q).join(",")));
+      s.lat, s.lon, s.approx ? "approximate (commune average)" : ""].concat(withStu ? ((s.stu && s.stu[S.year]) || ["", ""]) : []).map(q).join(",")));
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -384,6 +386,158 @@
     window.addEventListener("afterprint", restore);
   }
 
+  // ---------- students (beneficiaries) ----------
+  const BOY = "#4B4FA8", GIRL = "#E0708C";
+  let NAT = null, HAS_STU = [];   // NAT: national totals per year; HAS_STU[i]: the school list has per-school numbers for year i
+  const kmDigits = s => S.lang === "km" ? s.replace(/[0-9]/g, d => KHNUM[d]) : s;
+  const shortNum = n => kmDigits(n >= 1e6 ? (Math.round(n / 1e4) / 100) + (S.lang === "km" ? " លាន" : "M")
+    : n >= 1e3 ? Math.round(n / 1e3) + (S.lang === "km" ? " ពាន់" : "k") : String(n));
+  const pct = v => kmDigits(v.toFixed(1) + "%");
+  const filtersActive = () => !!(S.prov || S.dist || S.q || S.impl !== "all");
+  const inYear = (s, i) => { const c = s.history[i]; return c !== "." && (S.impl === "all" || c === S.impl); };
+
+  // students per school year for the current filters: { m, f, planned, src, n } or null
+  function studentSeries() {
+    const base = SCHOOLS.filter(s => passes(s, ["year"]));
+    return YEARS.map((y, i) => {
+      const nat = NAT && NAT.get(y);
+      if (HAS_STU[i]) {
+        let m = 0, f = 0, n = 0;
+        base.forEach(s => { if (!inYear(s, i)) return; n++; const v = s.stu && s.stu[i]; if (v) { m += v[0]; f += v[1]; } });
+        return { m, f, n, planned: !!(nat && nat.planned), src: "schools" };
+      }
+      if (!nat) return null;
+      return { m: nat.m, f: nat.f, planned: nat.planned, src: "national", n: SCHOOLS.filter(s => s.history[i] !== ".").length };
+    });
+  }
+  // text that stays inside the chart near its left/right edges
+  const edgeText = (x, y, W, cls, txt) => {
+    const a = x > W - 34 ? "end" : x < 44 ? "start" : "middle", xx = a === "end" ? Math.min(W - 2, x + 10) : a === "start" ? x - 10 : x;
+    return `<text x="${xx}" y="${y}" text-anchor="${a}" class="${cls}">${txt}</text>`;
+  };
+  const yLabel = y => y.slice(0, 4) + "-" + y.slice(7, 9);
+  const topBar = (x, y, w, h, r) => {   // rectangle with rounded top corners, anchored to the baseline
+    r = Math.min(r, w / 2, h);
+    return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  };
+  function niceStep(v) {   // a round tick step: 1, 2 or 5 x 10^n
+    const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, v)))), k = v / p;
+    return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 5 ? 5 : 10) * p;
+  }
+  function tipHtml(i, v) {
+    const tot = v.m + v.f;
+    return `<b>${YEARS[i]}</b>${v.planned ? ` <span class="plan-tag">${t("planned")}</span>` : ""}
+      <div><i class="sw boy"></i>${t("boys")} <span>${num(v.m)}</span></div>
+      <div><i class="sw girl"></i>${t("girls")} <span>${num(v.f)}</span></div>
+      <div>${t("colTotal")} <span>${num(tot)}</span></div>
+      <div>${t("girlsShare")} <span>${tot ? pct(v.f / tot * 100) : "–"}</span></div>`;
+  }
+  function bindHits(svg, ser) {
+    const tip = $("#bf-tip"), box = $("#bf-charts");
+    $$(".hit", svg).forEach(h => {
+      const i = +h.dataset.i;
+      h.addEventListener("pointermove", e => {
+        tip.innerHTML = tipHtml(i, ser[i]); tip.hidden = false;
+        const b = box.getBoundingClientRect(), tw = tip.offsetWidth;
+        let x = e.clientX - b.left + 14; if (x + tw > b.width) x = e.clientX - b.left - tw - 14;
+        tip.style.left = Math.max(0, x) + "px"; tip.style.top = Math.max(0, e.clientY - b.top - 20) + "px";
+        svg.classList.add("hovering"); $$(`[data-i="${i}"]`, svg).forEach(el => el.classList.add("hov"));
+      });
+      h.addEventListener("pointerleave", () => { tip.hidden = true; svg.classList.remove("hovering"); $$(".hov", svg).forEach(el => el.classList.remove("hov")); });
+      h.addEventListener("click", () => { tip.hidden = true; stopPlay(); setYear(i); });
+    });
+  }
+  function xAxis(sx, H, B, sel, W) {   // a few year labels, never overlapping the selected one
+    const placed = sel >= 0 ? [sel] : [], step = Math.max(1, Math.ceil(36 / Math.abs(sx(1) - sx(0))));
+    const cands = YEARS.map((_, i) => i).filter(i => i % step === 0 || i === YEARS.length - 1);
+    cands.forEach(i => {
+      if (placed.some(j => Math.abs(sx(i) - sx(j)) < (j === sel ? 50 : 36))) return;
+      placed.push(i);
+    });
+    return placed.map(i => edgeText(sx(i), H - B + 15, W, "ax" + (i === sel ? " sel" : ""), kmDigits(i === sel ? yLabel(YEARS[i]) : YEARS[i].slice(0, 4)))).join("");
+  }
+  const HATCH = `<defs>${[["boy", BOY], ["girl", GIRL]].map(([k, c]) => `<pattern id="hatch-${k}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${c}" opacity=".35"/><rect width="2.4" height="6" fill="${c}"/></pattern>`).join("")}</defs>`;
+
+  function drawBars(ser) {
+    const svg = $("#bf-bars"), W = Math.max(320, svg.clientWidth || 640), H = 230, L = 50, R = 8, T = 18, B = 24;
+    const n = YEARS.length, slot = (W - L - R) / n, bw = Math.max(4, Math.min(26, slot * 0.7));
+    const top = Math.max(1, ...ser.map(v => v ? v.m + v.f : 0)), step = niceStep(top / 4), max = Math.ceil(top / step) * step;
+    const sy = v => T + (H - T - B) * (1 - v / max), sx = i => L + slot * (i + 0.5), sel = S.year;
+    let g = HATCH;
+    for (let v = 0; v <= max + 1e-9; v += step) {
+      const y = sy(v), k = v;
+      g += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" class="${k ? "grid" : "base"}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end" class="ax">${shortNum(v)}</text>`;
+    }
+    ser.forEach((v, i) => {
+      if (!v) return;
+      const x = sx(i) - bw / 2, yb = sy(v.m), yt = sy(v.m + v.f), dim = sel >= 0 && i !== sel ? " dim" : "";
+      const fb = v.planned ? "url(#hatch-boy)" : BOY, fg = v.planned ? "url(#hatch-girl)" : GIRL;
+      const base = sy(0), hb = base - yb, hg = Math.max(0, yb - yt - 2);
+      g += `<g class="bar${dim}" data-i="${i}">`;
+      if (hg > 0.5) { g += `<rect x="${x}" y="${yb}" width="${bw}" height="${hb}" fill="${fb}"/><path d="${topBar(x, yt, bw, hg, 4)}" fill="${fg}"/>`; }
+      else g += `<path d="${topBar(x, yb, bw, hb, 4)}" fill="${fb}"/>`;
+      g += `</g>`;
+      if (i === sel) g += edgeText(sx(i), yt - 6, W, "val", shortNum(v.m + v.f));
+    });
+    g += xAxis(sx, H, B, sel, W);
+    ser.forEach((v, i) => { if (v) g += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}"/>`; });
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+    svg.innerHTML = g;
+    bindHits(svg, ser);
+  }
+
+  function drawShare(ser) {
+    const svg = $("#bf-share"), W = Math.max(260, svg.clientWidth || 360), H = 230, L = 40, R = 30, T = 18, B = 24;
+    const n = YEARS.length, slot = (W - L - R) / n;
+    const vals = ser.map(v => v && v.m + v.f ? v.f / (v.m + v.f) * 100 : null);
+    const ok = vals.filter(v => v != null);
+    const lo = Math.floor(Math.min(45, ...ok) / 10) * 10, hi = Math.ceil(Math.max(55, ...ok) / 10) * 10;
+    const sy = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo)), sx = i => L + slot * (i + 0.5), sel = S.year;
+    let g = "";
+    for (let v = lo; v <= hi; v += 10) g += `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}" class="grid"/><text x="${L - 6}" y="${sy(v) + 4}" text-anchor="end" class="ax">${kmDigits(v + "%")}</text>`;
+    g += `<line x1="${L}" x2="${W - R}" y1="${sy(50)}" y2="${sy(50)}" class="parity"/><text x="${W - R + 3}" y="${sy(50) + 4}" class="ax">${kmDigits("50%")}</text>`;
+    let d = "", pen = false;
+    vals.forEach((v, i) => { if (v == null) { pen = false; return; } d += (pen ? "L" : "M") + sx(i).toFixed(1) + "," + sy(v).toFixed(1); pen = true; });
+    g += `<path d="${d}" class="line" stroke="${GIRL}"/>`;
+    vals.forEach((v, i) => {
+      if (v == null) return;
+      const r = i === sel ? 5.5 : 3.5, planned = ser[i].planned;
+      g += `<circle data-i="${i}" class="pt${sel >= 0 && i !== sel ? " dim" : ""}" cx="${sx(i)}" cy="${sy(v)}" r="${r}" fill="${planned ? "#fff" : GIRL}" stroke="${planned ? GIRL : "#fff"}" stroke-width="2"/>`;
+      if (i === sel) g += edgeText(sx(i), sy(v) - 10, W - R, "val", pct(v));
+    });
+    g += xAxis(sx, H, B, sel, W);
+    vals.forEach((v, i) => { if (v != null) g += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}"/>`; });
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+    svg.innerHTML = g;
+    bindHits(svg, ser);
+  }
+
+  function renderBenef() {
+    const sec = $("#benef");
+    if (!NAT && !HAS_STU.some(Boolean)) { sec.hidden = true; return; }
+    sec.hidden = false;
+    const ser = studentSeries();
+    const national = S.year >= 0 ? !!(ser[S.year] && ser[S.year].src === "national") : ser.some(v => v && v.src === "national");
+    $("#bf-scope").textContent = national ? t("scopeNational") : t("scopeSchools");
+    $("#bf-note").hidden = !(national && filtersActive());
+    $("#bf-year").textContent = S.year < 0 ? t("allYears") : YEARS[S.year];
+    const v = S.year >= 0 ? ser[S.year] : null;
+    const msg = S.year < 0 ? t("pickYear") : !v ? t("noData", YEARS[S.year]) : "";
+    $("#bf-msg").textContent = msg; $("#bf-msg").hidden = !msg;
+    $("#bf-plan").hidden = !(v && v.planned);
+    const tot = v ? v.m + v.f : 0;
+    $("#bf-total").textContent = v ? num(tot) : "–";
+    $("#bf-boys").textContent = v ? num(v.m) : "–";
+    $("#bf-girls").textContent = v ? num(v.f) : "–";
+    $("#bf-sharev").textContent = v && tot ? pct(v.f / tot * 100) : "–";
+    $("#bf-avg").textContent = v && v.n ? num(Math.round(tot / v.n)) : "–";
+    drawBars(ser); drawShare(ser);
+    $("#bf-table tbody").innerHTML = ser.map((v, i) => v ? `<tr${i === S.year ? ' class="sel"' : ""}><td>${YEARS[i]}${v.planned ? ` <span class="plan-tag">${t("planned")}</span>` : ""}</td><td>${num(v.m)}</td><td>${num(v.f)}</td><td>${num(v.m + v.f)}</td><td>${v.m + v.f ? pct(v.f / (v.m + v.f) * 100) : "–"}</td></tr>` : "").join("");
+    const sn = $("#src-note");
+    sn.textContent = SRC === "sheet" ? t("srcSheet") : SRC === "fallback" ? t("srcFallback") : "";
+    sn.classList.toggle("warn", SRC === "fallback");
+  }
+
   // ---------- main update ----------
   function update() {
     renderFilters();
@@ -392,6 +546,7 @@
     renderStats(list);
     renderMap(list);
     renderTable(list);
+    renderBenef();
     writeHash();
   }
 
@@ -433,22 +588,46 @@
     $("#print-open").addEventListener("click", openPrint);
     $("#pd-cancel").addEventListener("click", () => $("#print-dlg").close());
     $("#print-form").addEventListener("submit", () => { setTimeout(doPrint, 50); });
-    window.addEventListener("resize", () => map.invalidateSize());
+    let rt;
+    window.addEventListener("resize", () => { map.invalidateSize(); clearTimeout(rt); rt = setTimeout(renderBenef, 150); });
   }
 
   // ---------- load ----------
-  Promise.all([fetch("data/schools.json?v=202611101144").then(r => r.json()), fetch("data/provinces.geojson").then(r => r.json())])
-    .then(([d, p]) => {
-      D = d; YEARS = d.years; PROVS = p;
+  // School list: the published Google Sheet named in config.js, else (or if it fails) data/schools.json.
+  // Student numbers: the "beneficiaries" sheet, else data/beneficiaries.csv. The page works without them.
+  const CFG = window.SFP_CONFIG || {};
+  const getText = url => fetch(url, { cache: "no-store" }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); });
+  function loadSchools() {
+    const saved = from => fetch("data/schools.json?v=202612031900").then(r => r.json()).then(d => Object.assign(SFPData.schoolsFromJson(d), { from }));
+    if (!CFG.schoolsCsv) return saved("saved");
+    return getText(CFG.schoolsCsv)
+      .then(txt => {
+        const d = SFPData.schoolsFromCsv(txt);
+        if (!d.schools.length) throw new Error("no schools found");
+        console.info("School list read from the Google Sheet:", d.report);
+        return Object.assign(d, { from: "sheet" });
+      })
+      .catch(err => { console.warn("Google Sheet (schools) could not be used, showing the saved copy:", err.message); return saved("fallback"); });
+  }
+  function loadBenef() {
+    const saved = () => getText("data/beneficiaries.csv").then(SFPData.benefFromCsv);
+    const p = CFG.beneficiariesCsv
+      ? getText(CFG.beneficiariesCsv).then(SFPData.benefFromCsv).catch(err => { console.warn("Google Sheet (beneficiaries) could not be used:", err.message); return saved(); })
+      : saved();
+    return p.catch(() => null);
+  }
+
+  Promise.all([loadSchools(), fetch("data/provinces.geojson").then(r => r.json()), loadBenef()])
+    .then(([d, p, nat]) => {
+      D = d; YEARS = d.years; PROVS = p; NAT = nat; SRC = d.from;
       p.features.forEach(f => { provKh[f.properties.name] = f.properties.name_kh; });
-      const F = d.fields;
-      SCHOOLS = d.rows.map(r => {
-        const o = {}; F.forEach((f, i) => { o[f] = r[i]; });
+      SCHOOLS = d.schools.map(o => {
         const idx = [...o.history].map((c, i) => c !== "." ? i : -1).filter(i => i >= 0);
         o.last = o.history[idx[idx.length - 1]];
         o.nYears = idx.length; o.first = YEARS[idx[0]]; o.lastYear = YEARS[idx[idx.length - 1]];
         return o;
       });
+      HAS_STU = YEARS.map((_, i) => SCHOOLS.some(s => s.stu && s.stu[i]));
       readHash();
       applyI18n();
       buildTimeline();
