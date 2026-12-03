@@ -285,3 +285,9 @@ body.print-prep.portrait .print-foot { grid-row: 4; }
 .stats.bene .stat b { font-size: 20px; }
 .stats.bene .stat.big b { font-size: 34px; }
 .stat-note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }
+.stats.bene .stat.share { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 8px; }
+.stats.bene .stat.share span:not(.gbar) { font-size: 14px; }
+/* girls' share against a 50% tick */
+.gbar { grid-column: 1 / -1; position: relative; height: 6px; background: #E3E8E4; border-radius: 3px; overflow: hidden; }
+.gbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--girl); border-radius: 3px; }
+.gbar::after { content: ""; position: absolute; left: 50%; top: -1px; bottom: -1px; width: 2px; background: var(--ink); }

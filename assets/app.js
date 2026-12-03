@@ -560,9 +560,8 @@
     $("#bf-avg").textContent = v && v.n ? num(Math.round(tot / v.n)) : "–";
     // score card in the side panel, beside the school counts
     $("#s-bene").textContent = v ? num(tot) : "–";
-    $("#s-boys").textContent = v ? num(v.m) : "–";
-    $("#s-girls").textContent = v ? num(v.f) : "–";
     $("#s-gshare").textContent = v && tot ? pct(v.f / tot * 100) : "–";
+    $("#s-gbar").style.width = v && tot ? (v.f / tot * 100) + "%" : "0";
     const note = S.year < 0 ? t("pickYear") : !v ? t("noData", YEARS[S.year]) : national && filtersActive() ? t("natShort") : "";
     $("#s-bene-note").textContent = note; $("#s-bene-note").hidden = !note;
     drawYard(ser); drawButterfly(ser);
