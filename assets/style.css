@@ -279,3 +279,9 @@ body.print-prep.portrait .print-foot { grid-row: 4; }
 .bf-svg .selrow { fill: var(--page); }
 .bf-svg .ax.hd { font-size: 12px; fill: var(--ink); font-weight: 600; }
 .bf-svg .ax.yr { font-size: 10.5px; }
+
+/* students score card in the side panel */
+.stats.bene { grid-template-columns: repeat(3, 1fr); }
+.stats.bene .stat b { font-size: 20px; }
+.stats.bene .stat.big b { font-size: 34px; }
+.stat-note { grid-column: 1 / -1; margin: 0; font-size: 12px; color: var(--muted); }

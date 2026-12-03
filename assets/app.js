@@ -541,8 +541,8 @@
 
   function renderBenef() {
     const sec = $("#benef");
-    if (!NAT && !HAS_STU.some(Boolean)) { sec.hidden = true; return; }
-    sec.hidden = false;
+    if (!NAT && !HAS_STU.some(Boolean)) { sec.hidden = true; $("#s-bene-card").hidden = true; return; }
+    sec.hidden = false; $("#s-bene-card").hidden = false;
     const ser = studentSeries();
     const national = S.year >= 0 ? !!(ser[S.year] && ser[S.year].src === "national") : ser.some(v => v && v.src === "national");
     $("#bf-scope").textContent = national ? t("scopeNational") : t("scopeSchools");
@@ -558,6 +558,13 @@
     $("#bf-girls").textContent = v ? num(v.f) : "–";
     $("#bf-sharev").textContent = v && tot ? pct(v.f / tot * 100) : "–";
     $("#bf-avg").textContent = v && v.n ? num(Math.round(tot / v.n)) : "–";
+    // score card in the side panel, beside the school counts
+    $("#s-bene").textContent = v ? num(tot) : "–";
+    $("#s-boys").textContent = v ? num(v.m) : "–";
+    $("#s-girls").textContent = v ? num(v.f) : "–";
+    $("#s-gshare").textContent = v && tot ? pct(v.f / tot * 100) : "–";
+    const note = S.year < 0 ? t("pickYear") : !v ? t("noData", YEARS[S.year]) : national && filtersActive() ? t("natShort") : "";
+    $("#s-bene-note").textContent = note; $("#s-bene-note").hidden = !note;
     drawYard(ser); drawButterfly(ser);
     $("#bf-table tbody").innerHTML = ser.map((v, i) => v ? `<tr${i === S.year ? ' class="sel"' : ""}><td>${YEARS[i]}${v.planned ? ` <span class="plan-tag">${t("planned")}</span>` : ""}</td><td>${num(v.m)}</td><td>${num(v.f)}</td><td>${num(v.m + v.f)}</td><td>${v.m + v.f ? pct(v.f / (v.m + v.f) * 100) : "–"}</td></tr>` : "").join("");
     const sn = $("#src-note");
